@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Certificate Generator</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    padding: 20px;
+  }
+  canvas {
+    display: none;
+  }
+  input, button {
+    margin: 8px 0;
+    padding: 8px;
+    font-size: 15px;
+  }
+  label {
+    display: block;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h2>Certificate Generator (CSV + Background)</h2>
+
+<label>Upload Certificate Background (PNG):</label>
+<input type="file" id="bgUpload" accept="image/png">
+
+<label>Upload CSV File (SeatNo,Name):</label>
+<input type="file" id="csvUpload" accept=".csv">
+
+<label>Horizontal Offset:</label>
+<input type="number" id="offsetX" value="0">
+
+<label>Vertical Offset:</label>
+<input type="number" id="offsetY" value="270">
+
+<label>Text Alignment:</label>
+<select id="align">
+  <option value="center" selected>Center</option>
+  <option value="left">Left</option>
+  <option value="right">Right</option>
+</select>
+
+<button onclick="generate()">Generate & Download ZIP</button>
+
+<canvas id="canvas"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+async function generate() {
+  const bgFile = document.getElementById('bgUpload').files[0];
+  const csvFile = document.getElementById('csvUpload').files[0];
+
+  if (!bgFile || !csvFile) {
+    alert("Please upload both background image and CSV file");
+    return;
+  }
+
+  const offsetX = parseInt(document.getElementById('offsetX').value);
+  const offsetY = parseInt(document.getElementById('offsetY').value);
+  const align = document.getElementById('align').value;
+
+  const zip = new JSZip();
+
+  // Load background image
+  const bgImg = new Image();
+  bgImg.src = URL.createObjectURL(bgFile);
+  await bgImg.decode();
+
+  // Read CSV
+  const csvText = await csvFile.text();
+  const rows = csvText.trim().split('\n').slice(1); // skip header
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+
+  // OUTPUT SIZE
+  canvas.width = 1920;
+  canvas.height = 1080;
+
+  for (let row of rows) {
+    if (!row.trim()) continue;
+
+    const [seatNo, name] = row.split(',').map(v => v.trim());
+    if (!seatNo || !name) continue;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+
+    // Draw NAME on certificate
+    ctx.fillStyle = '#01233e';
+    ctx.font = '85px "Times New Roman"';
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+
+    let xPos = canvas.width / 2 + offsetX;
+    if (align === 'left') xPos = 100 + offsetX;
+    if (align === 'right') xPos = canvas.width - 100 + offsetX;
+
+    ctx.fillText(name, xPos, canvas.height / 2 + offsetY);
+
+    // FAST ZIP (SeatNo_Name.png)
+    await new Promise(resolve => {
+      canvas.toBlob(blob => {
+        zip.file(`${seatNo}_${name}.png`, blob);
+        resolve();
+      }, 'image/png');
+    });
+  }
+
+  // Download ZIP
+  const content = await zip.generateAsync({ type: "blob" });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(content);
+  link.download = "certificates.zip";
+  link.click();
+}
+</script>
+
+</body>
+</html>
