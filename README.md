@@ -1,6 +1,6 @@
 # led-slide-show-generate
 
-RUN index2027.html
+RUN index.html
 
 USE testis.csv template format
 
